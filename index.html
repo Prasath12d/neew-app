@@ -1,0 +1,1868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RupeeTrack — Multi-User Income, Expenses & Savings Tracker</title>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container (Replaces alert) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal (Replaces confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+          </svg>
+        </div>
+        <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+      </div>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-6">Are you sure you want to proceed?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+          Cancel
+        </button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 0. FIREBASE SETUP MODAL (FOR CONNECTING USER'S FIREBASE CONFIG)       -->
+  <!-- ===================================================================== -->
+  <div id="firebase-setup-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 sm:p-7 my-8">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-bold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-lg font-extrabold text-slate-900">Connect Firebase Cloud Sync</h3>
+            <p class="text-xs text-slate-500">Sync your Gmail login & Rupee data across phone and PC</p>
+          </div>
+        </div>
+        <button id="close-setup-modal-btn" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-xs text-slate-700 space-y-2 mb-4">
+        <p class="font-bold text-slate-900">Quick 2-Minute Setup (Free):</p>
+        <ol class="list-decimal list-inside space-y-1 text-slate-600">
+          <li>Go to <span class="font-semibold text-blue-600">console.firebase.google.com</span> &rarr; Click <strong>Add project</strong>.</li>
+          <li>In left menu, open <strong>Build &rarr; Authentication &rarr; Get started</strong> &rarr; Enable <strong>Email/Password</strong> and <strong>Google</strong>.</li>
+          <li>Open <strong>Build &rarr; Firestore Database &rarr; Create database</strong> (Start in <strong>test mode</strong>).</li>
+          <li>Click the <strong>Gear icon (&#9881;) &rarr; Project settings</strong> &rarr; Under <em>Your apps</em> click <strong>&lt;/&gt; (Web)</strong>, copy the <code class="bg-slate-200 px-1 rounded">firebaseConfig</code> object, and paste it below.</li>
+        </ol>
+      </div>
+
+      <form id="firebase-config-form" class="space-y-3">
+        <div>
+          <label for="firebase-config-input" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Paste Your Firebase Config (JSON or JS Object)
+          </label>
+          <textarea
+            id="firebase-config-input"
+            rows="6"
+            placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "your-project.firebaseapp.com",
+  "projectId": "your-project",
+  "storageBucket": "your-project.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abcdef"
+}'
+            class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+            required
+          ></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            id="clear-firebase-config-btn"
+            class="px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition mr-auto"
+          >
+            Reset Config
+          </button>
+          <button
+            type="button"
+            id="cancel-setup-modal-btn"
+            class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition"
+          >
+            Save & Connect Cloud
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. AUTHENTICATION VIEW (LOGIN, REGISTER & GOOGLE SIGN-IN)             -->
+  <!-- ===================================================================== -->
+  <div id="auth-view" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-emerald-50/40 to-blue-50/50">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
+      <!-- Brand Header -->
+      <div class="bg-slate-900 text-white px-6 py-7 text-center relative">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center font-extrabold text-2xl mx-auto shadow-md mb-3">
+          ₹
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">RupeeTrack</h1>
+        <p class="text-xs text-slate-300 mt-1">Cloud-Synced Monthly Income, OT & Daily Expense Tracker</p>
+
+        <!-- Cloud Status Pill -->
+        <div class="mt-3 flex items-center justify-center gap-2">
+          <span id="cloud-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            Cloud Setup Required
+          </span>
+          <button
+            id="open-setup-modal-btn"
+            type="button"
+            class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/15 hover:bg-white/25 text-white transition"
+          >
+            Configure
+          </button>
+        </div>
+      </div>
+
+      <!-- Setup Warning Banner (Shown if Firebase Config is Missing) -->
+      <div id="setup-warning-banner" class="bg-amber-50 border-b border-amber-200 px-5 py-3 flex items-center justify-between gap-3">
+        <p class="text-xs text-amber-900 leading-snug">
+          <strong>Action needed:</strong> Connect your free Firebase config so your Gmail account &amp; data save across devices.
+        </p>
+        <button
+          type="button"
+          id="banner-setup-btn"
+          class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition"
+        >
+          Setup Now
+        </button>
+      </div>
+
+      <!-- Auth Mode Switcher Tabs -->
+      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50">
+        <button
+          id="tab-login-btn"
+          type="button"
+          class="py-3.5 text-sm font-bold text-emerald-700 border-b-2 border-emerald-600 bg-white transition"
+        >
+          Login
+        </button>
+        <button
+          id="tab-register-btn"
+          type="button"
+          class="py-3.5 text-sm font-semibold text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition"
+        >
+          Create New Account
+        </button>
+      </div>
+
+      <!-- Auth Forms Body -->
+      <div class="p-6 sm:p-8 space-y-5">
+        <!-- Continue with Google Button -->
+        <div>
+          <button
+            type="button"
+            id="google-signin-btn"
+            class="w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-bold shadow-2xs transition flex items-center justify-center gap-3"
+          >
+            <svg class="w-5 h-5" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
+              <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.23 1.18-3.26 0-6.02-2.2-7-5.16H1.01v3.14C3.05 21.2 7.24 24 12 24z"/>
+              <path fill="#FBBC05" d="M5 14.01c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.15H1.01C.37 7.43 0 8.87 0 10.39s.37 2.96 1.01 4.24l3.99-2.62z"/>
+              <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.82l3.51-3.51C18.07 1.19 15.3 0 12 0 7.24 0 3.05 2.8 1.01 6.85l3.99 3.14c.98-2.96 3.74-5.24 7-5.24z"/>
+            </svg>
+            <span>Continue with Google (Gmail)</span>
+          </button>
+
+          <div class="relative flex py-3 items-center">
+            <div class="grow border-t border-slate-200"></div>
+            <span class="shrink mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">or with Gmail &amp; Password</span>
+            <div class="grow border-t border-slate-200"></div>
+          </div>
+        </div>
+
+        <!-- LOGIN FORM -->
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Gmail / Email Address
+            </label>
+            <input
+              type="email"
+              id="login-email"
+              placeholder="you@gmail.com"
+              autocomplete="email"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Password
+            </label>
+            <input
+              type="password"
+              id="login-password"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="login-submit-btn"
+            class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2"
+          >
+            <span>Login to My Account</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </button>
+
+          <p class="text-center text-xs text-slate-500 pt-1">
+            Don't have an account yet?
+            <button type="button" id="switch-to-register-link" class="font-bold text-emerald-600 hover:underline">
+              Register with Gmail
+            </button>
+          </p>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="register-form" class="space-y-4 hidden">
+          <div>
+            <label for="reg-name" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Full Name
+            </label>
+            <input
+              type="text"
+              id="reg-name"
+              placeholder="e.g., Prasath Kumar"
+              autocomplete="name"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label for="reg-email" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Gmail / Email Address
+            </label>
+            <input
+              type="email"
+              id="reg-email"
+              placeholder="e.g., prasath@gmail.com"
+              autocomplete="email"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              required
+            />
+          </div>
+
+          <div>
+            <label for="reg-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Create Password (min 6 characters)
+            </label>
+            <input
+              type="password"
+              id="reg-password"
+              minlength="6"
+              placeholder="At least 6 characters"
+              autocomplete="new-password"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            id="register-submit-btn"
+            class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2"
+          >
+            <span>Register &amp; Open Cloud Account</span>
+          </button>
+
+          <p class="text-center text-xs text-slate-500 pt-1">
+            Already registered?
+            <button type="button" id="switch-to-login-link" class="font-bold text-emerald-600 hover:underline">
+              Login here
+            </button>
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 2. DASHBOARD VIEW (HIDDEN UNTIL USER LOGS IN)                         -->
+  <!-- ===================================================================== -->
+  <div id="dashboard-view" class="hidden flex-col min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-2xs">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <!-- Brand Logo & Title -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-xl shadow-sm">
+              ₹
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-tight">RupeeTrack</h1>
+              <p class="text-xs text-slate-500">Monthly Income, OT, Daily Expenses & Savings</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Controls: Month Picker, Active Account Badge, Logout / Switch Account -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Month Selector -->
+          <div class="flex items-center bg-slate-100 rounded-xl px-3 py-2 border border-slate-200">
+            <label for="month-selector" class="text-xs font-semibold text-slate-500 uppercase tracking-wider mr-2">Month:</label>
+            <input
+              type="month"
+              id="month-selector"
+              class="bg-transparent text-sm font-semibold text-slate-800 focus:outline-none cursor-pointer"
+            />
+          </div>
+
+          <!-- Active Account Info Pill -->
+          <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+            <div class="w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold flex items-center justify-center" id="header-user-avatar">
+              U
+            </div>
+            <div class="leading-tight">
+              <div class="flex items-center gap-1.5">
+                <span id="header-user-name" class="text-xs font-bold text-slate-900">User</span>
+                <span id="sync-indicator" class="inline-block w-2 h-2 rounded-full bg-emerald-500" title="Synced to Cloud"></span>
+              </div>
+              <div id="header-user-handle" class="text-[10px] text-emerald-700 font-medium">user@gmail.com</div>
+            </div>
+          </div>
+
+          <!-- Reset Month Button -->
+          <button
+            id="btn-reset-month"
+            type="button"
+            class="px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-white text-rose-600 hover:bg-rose-50 border border-rose-200 transition flex items-center gap-1.5"
+            title="Clear all entries for the selected month"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+            </svg>
+            <span>Reset Month</span>
+          </button>
+
+          <!-- Logout / Switch Account Button -->
+          <button
+            id="btn-logout"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-2xs transition flex items-center gap-1.5"
+            title="Logout and switch to another account"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+            </svg>
+            <span>Logout / Switch Account</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1 w-full">
+
+      <!-- 1. Top 4 Summary KPI Cards -->
+      <section aria-label="Monthly Summary Overview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Total Monthly Income -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Monthly Income</span>
+            <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-total-income" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">₹0</div>
+            <p id="kpi-income-subtext" class="text-xs text-slate-500 mt-1">Base ₹0 + Extra ₹0</p>
+          </div>
+        </div>
+
+        <!-- Card 2: Extra Income Earned (OT + Other) -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Extra Income (OT & Other)</span>
+            <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+              </svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-extra-income" class="text-2xl sm:text-3xl font-extrabold text-indigo-600 tracking-tight">₹0</div>
+            <p id="kpi-extra-subtext" class="text-xs text-slate-500 mt-1">OT: ₹0 • Other: ₹0</p>
+          </div>
+        </div>
+
+        <!-- Card 3: Total Rupees Spent -->
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Rupees Spent</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+              </svg>
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-total-spent" class="text-2xl sm:text-3xl font-extrabold text-amber-600 tracking-tight">₹0</div>
+            <p id="kpi-spent-subtext" class="text-xs text-slate-500 mt-1">0 daily expense entries</p>
+          </div>
+        </div>
+
+        <!-- Card 4: Remaining Balance in Income / Savings -->
+        <div id="kpi-balance-card" class="bg-white rounded-2xl p-5 border-2 border-emerald-200 shadow-2xs flex flex-col justify-between transition-colors">
+          <div class="flex items-center justify-between">
+            <span id="kpi-balance-label" class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Remaining in Income (Savings)</span>
+            <span id="kpi-balance-badge" class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+              0% Left
+            </span>
+          </div>
+          <div class="mt-3">
+            <div id="kpi-remaining-balance" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight">₹0</div>
+            <div class="w-full bg-slate-100 rounded-full h-2 mt-2.5 overflow-hidden">
+              <div id="kpi-savings-bar" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Interactive Visual Charts Section -->
+      <section aria-label="Financial Charts" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Chart 1: Income vs Expenses vs Savings Bar Chart -->
+        <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-2xs flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Monthly Cashflow Overview</h2>
+              <p class="text-xs text-slate-500">Income breakdown vs. total spending and remaining balance</p>
+            </div>
+          </div>
+          <div class="relative w-full h-64 sm:h-72 flex-1">
+            <canvas id="cashflowChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Expenses by Category Doughnut Chart -->
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-2xs flex flex-col">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Spending by Category</h2>
+              <p class="text-xs text-slate-500">Where your Rupees are going this month</p>
+            </div>
+          </div>
+          <div class="relative w-full h-64 sm:h-72 flex-1 flex items-center justify-center">
+            <canvas id="categoryChart"></canvas>
+            <div id="category-chart-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-4">
+              <p class="text-sm font-medium text-slate-400">No expenses logged yet</p>
+              <p class="text-xs text-slate-400 mt-1">Add a daily expense to see the category breakdown</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Income & Daily Expenses Workspace -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Left Column (5 cols): Income & Extra Earnings Manager -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- Base Salary Card -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-2xs">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+              1. Base Monthly Salary
+            </h2>
+            <p class="text-xs text-slate-500 mt-1 mb-4">Enter your fixed monthly salary in Rupees (₹).</p>
+
+            <form id="base-salary-form" class="flex flex-col sm:flex-row gap-2.5">
+              <div class="relative flex-1">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-semibold">₹</span>
+                <input
+                  type="number"
+                  id="input-base-salary"
+                  min="0"
+                  step="1"
+                  placeholder="e.g., 25000"
+                  class="w-full pl-8 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                  required
+                />
+              </div>
+              <button
+                type="submit"
+                class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition shrink-0"
+              >
+                Save Salary
+              </button>
+            </form>
+          </div>
+
+          <!-- Overtime (OT) & Extra Income Card -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-2xs">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+              2. Add Overtime (OT) & Extra Income
+            </h2>
+            <p class="text-xs text-slate-500 mt-1 mb-4">Log overtime shifts, bonuses, side income, or any extra Rupees earned.</p>
+
+            <form id="extra-income-form" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="extra-type" class="block text-xs font-semibold text-slate-700 mb-1">Income Type</label>
+                  <select
+                    id="extra-type"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  >
+                    <option value="Overtime (OT)">Overtime (OT)</option>
+                    <option value="Bonus / Incentive">Bonus / Incentive</option>
+                    <option value="Side Income">Side Income</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="extra-date" class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    id="extra-date"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="extra-amount" class="block text-xs font-semibold text-slate-700 mb-1">Amount (₹)</label>
+                  <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-semibold">₹</span>
+                    <input
+                      type="number"
+                      id="extra-amount"
+                      min="1"
+                      step="1"
+                      placeholder="e.g., 1500"
+                      class="w-full pl-8 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label for="extra-note" class="block text-xs font-semibold text-slate-700 mb-1">Description / Note</label>
+                  <input
+                    type="text"
+                    id="extra-note"
+                    placeholder="e.g., 4 hrs Sunday OT"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition flex items-center justify-center gap-2"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                <span>Add Extra Income</span>
+              </button>
+            </form>
+
+            <!-- Extra Income Entries List -->
+            <div class="mt-5 pt-4 border-t border-slate-100">
+              <div class="flex items-center justify-between mb-2.5">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Extra Earnings Log</h3>
+                <span id="extra-list-total" class="text-xs font-bold text-indigo-600">Total: ₹0</span>
+              </div>
+              <div id="extra-income-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                <!-- Populated dynamically via JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column (7 cols): Daily Expense Entry & Searchable Log -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- Daily Expense Form Card -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-2xs">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              3. Enter Daily Expense
+            </h2>
+            <p class="text-xs text-slate-500 mt-1 mb-4">Record daily spending to automatically update your remaining income balance.</p>
+
+            <form id="expense-form" class="space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label for="expense-date" class="block text-xs font-semibold text-slate-700 mb-1">Date</label>
+                  <input
+                    type="date"
+                    id="expense-date"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label for="expense-category" class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                  <select
+                    id="expense-category"
+                    class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
+                  >
+                    <option value="Food & Groceries">Food & Groceries</option>
+                    <option value="Rent & Bills">Rent & Bills</option>
+                    <option value="Travel & Commute">Travel & Commute</option>
+                    <option value="Mobile & Internet">Mobile & Internet</option>
+                    <option value="Shopping">Shopping</option>
+                    <option value="Health">Health</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="expense-amount" class="block text-xs font-semibold text-slate-700 mb-1">Amount Spent (₹)</label>
+                  <div class="relative">
+                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 font-semibold">₹</span>
+                    <input
+                      type="number"
+                      id="expense-amount"
+                      min="1"
+                      step="1"
+                      placeholder="e.g., 250"
+                      class="w-full pl-8 pr-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-3">
+                <div class="flex-1">
+                  <label for="expense-note" class="block text-xs font-semibold text-slate-700 mb-1">Description / Item Details</label>
+                  <input
+                    type="text"
+                    id="expense-note"
+                    placeholder="e.g., Lunch, Milk & Vegetables, Petrol, Bus ticket..."
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none"
+                    required
+                  />
+                </div>
+                <div class="sm:self-end">
+                  <button
+                    type="submit"
+                    class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold transition flex items-center justify-center gap-2"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                    <span>Add Expense</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <!-- Daily Expenses Table & Filter Card -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-2xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Daily Expenses History</h2>
+                <p id="expense-table-subtitle" class="text-xs text-slate-500">Showing all expenses for the selected month</p>
+              </div>
+
+              <!-- Search & Category Filter -->
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  id="search-expenses"
+                  placeholder="Search item or note..."
+                  class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 focus:ring-2 focus:ring-slate-400 outline-none"
+                />
+                <select
+                  id="filter-category"
+                  class="px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-white focus:ring-2 focus:ring-slate-400 outline-none"
+                >
+                  <option value="ALL">All Categories</option>
+                  <option value="Food & Groceries">Food & Groceries</option>
+                  <option value="Rent & Bills">Rent & Bills</option>
+                  <option value="Travel & Commute">Travel & Commute</option>
+                  <option value="Mobile & Internet">Mobile & Internet</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Health">Health</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Responsive Table Wrapper -->
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th class="py-3 px-4">Date</th>
+                    <th class="py-3 px-4">Category</th>
+                    <th class="py-3 px-4">Description</th>
+                    <th class="py-3 px-4 text-right">Amount (₹)</th>
+                    <th class="py-3 px-4 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="expense-table-body" class="divide-y divide-slate-100 text-sm">
+                  <!-- Populated dynamically via JS -->
+                </tbody>
+                <tfoot>
+                  <tr class="bg-slate-50 border-t border-slate-200 font-bold text-sm text-slate-900">
+                    <td colspan="3" class="py-3 px-4 text-right text-xs uppercase tracking-wider text-slate-500">Filtered Total Spent:</td>
+                    <td id="expense-table-total" class="py-3 px-4 text-right text-amber-700">₹0</td>
+                    <td></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <p>RupeeTrack Cloud Finance • Synced across all devices via Firebase.</p>
+        <p>Currency: Indian Rupee (₹ INR)</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FIREBASE AUTHENTICATION & REAL-TIME CLOUD FIRESTORE SYNC              -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged,
+      updateProfile
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // PASTE YOUR FIREBASE PROJECT CONFIG BELOW (OR USE THE "CONFIGURE" BUTTON)
+    // =========================================================================
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "PASTE_YOUR_API_KEY",
+      authDomain: "PASTE_YOUR_AUTH_DOMAIN",
+      projectId: "PASTE_YOUR_PROJECT_ID",
+      storageBucket: "PASTE_YOUR_STORAGE_BUCKET",
+      messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID",
+      appId: "PASTE_YOUR_APP_ID"
+    };
+
+    const CONFIG_STORAGE_KEY = "rupeetrack_firebase_config_v1";
+
+    // Category Color Palette for Charts & Badges
+    const CATEGORY_COLORS = {
+      'Food & Groceries': '#10b981',   // Emerald
+      'Rent & Bills': '#3b82f6',       // Blue
+      'Travel & Commute': '#f59e0b',   // Amber
+      'Mobile & Internet': '#8b5cf6',  // Violet
+      'Shopping': '#ec4899',           // Pink
+      'Health': '#ef4444',             // Red
+      'Other': '#64748b',              // Slate
+    };
+
+    const CATEGORY_BADGES = {
+      'Food & Groceries': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      'Rent & Bills': 'bg-blue-50 text-blue-700 border-blue-200',
+      'Travel & Commute': 'bg-amber-50 text-amber-700 border-amber-200',
+      'Mobile & Internet': 'bg-violet-50 text-violet-700 border-violet-200',
+      'Shopping': 'bg-pink-50 text-pink-700 border-pink-200',
+      'Health': 'bg-rose-50 text-rose-700 border-rose-200',
+      'Other': 'bg-slate-100 text-slate-700 border-slate-200',
+    };
+
+    // Firebase Runtime State
+    let firebaseApp = null;
+    let auth = null;
+    let db = null;
+    let isFirebaseReady = false;
+    let unsubscribeLedgerSnapshot = null;
+
+    // Active Logged-In User & Ledger State
+    let currentUser = null;    // Firebase User object
+    let userMonthsData = {};   // { "YYYY-MM": { baseSalary, extraIncomes, expenses } }
+    let activeMonth = getCurrentMonthString();
+    let cashflowChartInstance = null;
+    let categoryChartInstance = null;
+
+    // -----------------------------------------------------------------------
+    // Utility Helpers
+    // -----------------------------------------------------------------------
+    function formatINR(amount) {
+      const num = Number(amount) || 0;
+      const isNegative = num < 0;
+      const formatted = Math.abs(num).toLocaleString('en-IN', {
+        maximumFractionDigits: 0,
+      });
+      return `${isNegative ? '-' : ''}₹${formatted}`;
+    }
+
+    function getCurrentMonthString() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      return `${year}-${month}`;
+    }
+
+    function getTodayDateString() {
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function escapeHTML(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass =
+        type === 'error'
+          ? 'bg-rose-600 text-white'
+          : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+
+      toast.className = `${bgClass} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function showConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      const titleEl = document.getElementById('confirm-title');
+      const msgEl = document.getElementById('confirm-message');
+      const okBtn = document.getElementById('confirm-ok-btn');
+      const cancelBtn = document.getElementById('confirm-cancel-btn');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      function cleanup() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.removeEventListener('click', handleOk);
+        cancelBtn.removeEventListener('click', handleCancel);
+      }
+
+      function handleOk() {
+        cleanup();
+        onConfirm();
+      }
+
+      function handleCancel() {
+        cleanup();
+      }
+
+      okBtn.addEventListener('click', handleOk);
+      cancelBtn.addEventListener('click', handleCancel);
+    }
+
+    // -----------------------------------------------------------------------
+    // Firebase Configuration Validation & Initialization
+    // -----------------------------------------------------------------------
+    function isValidFirebaseConfig(cfg) {
+      return (
+        cfg &&
+        typeof cfg === 'object' &&
+        typeof cfg.apiKey === 'string' &&
+        cfg.apiKey.trim().length > 10 &&
+        !cfg.apiKey.includes('PASTE_YOUR_') &&
+        typeof cfg.projectId === 'string' &&
+        cfg.projectId.trim().length > 2 &&
+        !cfg.projectId.includes('PASTE_YOUR_')
+      );
+    }
+
+    function getActiveFirebaseConfig() {
+      if (isValidFirebaseConfig(DEFAULT_FIREBASE_CONFIG)) {
+        return DEFAULT_FIREBASE_CONFIG;
+      }
+      try {
+        const saved = localStorage.getItem(CONFIG_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (isValidFirebaseConfig(parsed)) {
+            return parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('Could not read stored Firebase config:', err);
+      }
+      return null;
+    }
+
+    // Parse either valid JSON or pasted JS object literal from Firebase Console
+    function parseFirebaseConfigInput(rawText) {
+      let cleaned = rawText.trim();
+      // Strip optional "const firebaseConfig =" and trailing ";"
+      cleaned = cleaned.replace(/^(const|let|var)\s+\w+\s*=\s*/, '').replace(/;\s*$/, '');
+      try {
+        return JSON.parse(cleaned);
+      } catch (_) {
+        // Quote unquoted object keys (apiKey: "..." -> "apiKey": "...")
+        const jsonified = cleaned
+          .replace(/(['"])?([a-zA-Z0-9_]+)(['"])?\s*:/g, '"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*}/g, '}');
+        return JSON.parse(jsonified);
+      }
+    }
+
+    function updateCloudStatusUI(connected, projectId = '') {
+      const badge = document.getElementById('cloud-status-badge');
+      const banner = document.getElementById('setup-warning-banner');
+
+      if (connected) {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Cloud Connected (${escapeHTML(projectId)})`;
+        banner.classList.add('hidden');
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Cloud Setup Required`;
+        banner.classList.remove('hidden');
+      }
+    }
+
+    async function initFirebaseConnection(config) {
+      if (!isValidFirebaseConfig(config)) {
+        isFirebaseReady = false;
+        updateCloudStatusUI(false);
+        return false;
+      }
+
+      try {
+        // Clean up any existing app instance if reconfiguring
+        const existingApps = getApps();
+        for (const appInstance of existingApps) {
+          await deleteApp(appInstance);
+        }
+
+        firebaseApp = initializeApp(config);
+        auth = getAuth(firebaseApp);
+        db = getFirestore(firebaseApp);
+        isFirebaseReady = true;
+        updateCloudStatusUI(true, config.projectId);
+
+        // Listen for Auth State Changes (Persists across browser restarts!)
+        onAuthStateChanged(auth, (user) => {
+          if (user) {
+            currentUser = user;
+            openUserDashboard(user);
+          } else {
+            currentUser = null;
+            if (unsubscribeLedgerSnapshot) {
+              unsubscribeLedgerSnapshot();
+              unsubscribeLedgerSnapshot = null;
+            }
+            userMonthsData = {};
+            showAuthScreen();
+          }
+        });
+
+        return true;
+      } catch (err) {
+        console.error('Firebase initialization failed:', err);
+        isFirebaseReady = false;
+        updateCloudStatusUI(false);
+        showToast('Invalid Firebase configuration. Please check your keys.', 'error');
+        return false;
+      }
+    }
+
+    function openSetupModal() {
+      const modal = document.getElementById('firebase-setup-modal');
+      const input = document.getElementById('firebase-config-input');
+      const existing = getActiveFirebaseConfig();
+      if (existing) {
+        input.value = JSON.stringify(existing, null, 2);
+      }
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSetupModal() {
+      const modal = document.getElementById('firebase-setup-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // -----------------------------------------------------------------------
+    // Firestore Real-Time Sync for Active User
+    // -----------------------------------------------------------------------
+    function subscribeToUserCloudData(uid) {
+      if (!db || !uid) return;
+      if (unsubscribeLedgerSnapshot) {
+        unsubscribeLedgerSnapshot();
+      }
+
+      // Path: users/{uid}/months/{YYYY-MM}
+      const monthsColRef = collection(db, 'users', uid, 'months');
+
+      unsubscribeLedgerSnapshot = onSnapshot(
+        monthsColRef,
+        (snapshot) => {
+          const updatedMap = {};
+          snapshot.forEach((docSnap) => {
+            updatedMap[docSnap.id] = docSnap.data();
+          });
+          userMonthsData = updatedMap;
+          setSyncIndicator('synced');
+          renderAll();
+        },
+        (error) => {
+          console.error('Firestore sync error:', error);
+          setSyncIndicator('error');
+          if (error.code === 'permission-denied') {
+            showToast('Firestore permission denied. Enable Test Mode or user rules in Firebase Console.', 'error');
+          } else {
+            showToast('Cloud sync error: ' + error.message, 'error');
+          }
+        }
+      );
+    }
+
+    async function saveMonthToCloud(monthKey) {
+      if (!db || !currentUser) return;
+      setSyncIndicator('saving');
+      try {
+        const record = getMonthRecord(monthKey);
+        const monthDocRef = doc(db, 'users', currentUser.uid, 'months', monthKey);
+        await setDoc(monthDocRef, {
+          baseSalary: Number(record.baseSalary) || 0,
+          extraIncomes: record.extraIncomes || [],
+          expenses: record.expenses || [],
+          updatedAt: new Date().toISOString(),
+        });
+        setSyncIndicator('synced');
+      } catch (err) {
+        console.error('Failed to save to Firestore:', err);
+        setSyncIndicator('error');
+        showToast('Could not save to cloud: ' + err.message, 'error');
+      }
+    }
+
+    function setSyncIndicator(status) {
+      const dot = document.getElementById('sync-indicator');
+      if (!dot) return;
+      if (status === 'saving') {
+        dot.className = 'inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+        dot.title = 'Saving to cloud...';
+      } else if (status === 'error') {
+        dot.className = 'inline-block w-2 h-2 rounded-full bg-rose-500';
+        dot.title = 'Cloud sync error';
+      } else {
+        dot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+        dot.title = 'Synced to cloud';
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Authentication Handlers (Email/Password & Google Sign-In)
+    // -----------------------------------------------------------------------
+    function mapFirebaseAuthError(error) {
+      switch (error.code) {
+        case 'auth/email-already-in-use':
+          return 'This Gmail/email is already registered. Please switch to the Login tab.';
+        case 'auth/invalid-email':
+          return 'Please enter a valid Gmail or email address.';
+        case 'auth/weak-password':
+          return 'Password must be at least 6 characters long.';
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          return 'Incorrect email or password. Please check and try again.';
+        case 'auth/popup-closed-by-user':
+          return 'Google sign-in popup was closed before completing.';
+        case 'auth/operation-not-allowed':
+          return 'Enable Email/Password or Google Sign-In in your Firebase Console > Authentication.';
+        case 'auth/unauthorized-domain':
+          return 'Add your GitHub Pages domain (prasath12d.github.io) in Firebase Console > Authentication > Settings > Authorized domains.';
+        default:
+          return error.message || 'Authentication failed. Please try again.';
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      if (!isFirebaseReady || !auth) {
+        openSetupModal();
+        showToast('Please connect your Firebase config first.', 'info');
+        return;
+      }
+
+      const name = document.getElementById('reg-name').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-password').value;
+
+      if (!name || !email || password.length < 6) {
+        showToast('Please enter your name, Gmail/email, and a 6+ character password.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('register-submit-btn');
+      btn.disabled = true;
+
+      try {
+        const userCred = await createUserWithEmailAndPassword(auth, email, password);
+        await updateProfile(userCred.user, { displayName: name });
+        document.getElementById('reg-name').value = '';
+        document.getElementById('reg-email').value = '';
+        document.getElementById('reg-password').value = '';
+        showToast(`Account registered for ${name}! Synced to cloud.`);
+      } catch (err) {
+        console.error('Registration error:', err);
+        showToast(mapFirebaseAuthError(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      if (!isFirebaseReady || !auth) {
+        openSetupModal();
+        showToast('Please connect your Firebase config first.', 'info');
+        return;
+      }
+
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+
+      if (!email || !password) {
+        showToast('Please enter your Gmail/email and password.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('login-submit-btn');
+      btn.disabled = true;
+
+      try {
+        const userCred = await signInWithEmailAndPassword(auth, email, password);
+        document.getElementById('login-password').value = '';
+        const displayName = userCred.user.displayName || userCred.user.email;
+        showToast(`Welcome back, ${displayName}!`);
+      } catch (err) {
+        console.error('Login error:', err);
+        showToast(mapFirebaseAuthError(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function handleGoogleSignIn() {
+      if (!isFirebaseReady || !auth) {
+        openSetupModal();
+        showToast('Please connect your Firebase config first.', 'info');
+        return;
+      }
+
+      const btn = document.getElementById('google-signin-btn');
+      btn.disabled = true;
+
+      try {
+        const provider = new GoogleAuthProvider();
+        const result = await signInWithPopup(auth, provider);
+        const displayName = result.user.displayName || result.user.email;
+        showToast(`Signed in with Google as ${displayName}!`);
+      } catch (err) {
+        console.error('Google Sign-In error:', err);
+        showToast(mapFirebaseAuthError(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function handleLogout() {
+      if (!auth) return;
+      try {
+        await signOut(auth);
+        showToast('Logged out safely. You can now login or switch accounts.', 'info');
+      } catch (err) {
+        console.error('Logout error:', err);
+        showToast('Error logging out: ' + err.message, 'error');
+      }
+    }
+
+    function showAuthScreen() {
+      document.getElementById('input-base-salary').value = '';
+      document.getElementById('extra-amount').value = '';
+      document.getElementById('extra-note').value = '';
+      document.getElementById('expense-amount').value = '';
+      document.getElementById('expense-note').value = '';
+
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('flex');
+      document.getElementById('auth-view').classList.remove('hidden');
+      switchAuthTab('login');
+    }
+
+    function openUserDashboard(user) {
+      const displayName = user.displayName || (user.email ? user.email.split('@')[0] : 'User');
+      const email = user.email || '';
+
+      document.getElementById('header-user-name').textContent = displayName;
+      document.getElementById('header-user-handle').textContent = email;
+      document.getElementById('header-user-avatar').textContent = displayName.charAt(0).toUpperCase();
+
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      document.getElementById('dashboard-view').classList.add('flex');
+
+      activeMonth = getCurrentMonthString();
+      document.getElementById('month-selector').value = activeMonth;
+      syncDefaultDatesForMonth(activeMonth);
+      document.getElementById('search-expenses').value = '';
+      document.getElementById('filter-category').value = 'ALL';
+
+      renderAll();
+      subscribeToUserCloudData(user.uid);
+    }
+
+    function getMonthRecord(monthKey) {
+      if (!userMonthsData[monthKey]) {
+        userMonthsData[monthKey] = {
+          baseSalary: 0,
+          extraIncomes: [],
+          expenses: [],
+        };
+      }
+      return userMonthsData[monthKey];
+    }
+
+    function syncDefaultDatesForMonth(monthKey) {
+      const today = getTodayDateString();
+      const defaultDate = today.startsWith(monthKey) ? today : `${monthKey}-01`;
+      document.getElementById('extra-date').value = defaultDate;
+      document.getElementById('expense-date').value = defaultDate;
+    }
+
+    // -----------------------------------------------------------------------
+    // Render Dashboard UI & Charts
+    // -----------------------------------------------------------------------
+    function renderAll() {
+      if (!currentUser) return;
+      const record = getMonthRecord(activeMonth);
+
+      // Update Base Salary Input
+      document.getElementById('input-base-salary').value = record.baseSalary > 0 ? record.baseSalary : '';
+
+      // Calculate Totals
+      const baseSalary = Number(record.baseSalary) || 0;
+      let otTotal = 0;
+      let otherIncomeTotal = 0;
+
+      (record.extraIncomes || []).forEach((item) => {
+        const amt = Number(item.amount) || 0;
+        if (item.type === 'Overtime (OT)') {
+          otTotal += amt;
+        } else {
+          otherIncomeTotal += amt;
+        }
+      });
+
+      const totalExtraIncome = otTotal + otherIncomeTotal;
+      const totalMonthlyIncome = baseSalary + totalExtraIncome;
+
+      const expensesList = record.expenses || [];
+      const totalSpent = expensesList.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const remainingBalance = totalMonthlyIncome - totalSpent;
+
+      // 1. Update KPI Cards
+      document.getElementById('kpi-total-income').textContent = formatINR(totalMonthlyIncome);
+      document.getElementById('kpi-income-subtext').textContent = `Base ${formatINR(baseSalary)} + Extra ${formatINR(totalExtraIncome)}`;
+
+      document.getElementById('kpi-extra-income').textContent = formatINR(totalExtraIncome);
+      document.getElementById('kpi-extra-subtext').textContent = `OT: ${formatINR(otTotal)} • Other: ${formatINR(otherIncomeTotal)}`;
+
+      document.getElementById('kpi-total-spent').textContent = formatINR(totalSpent);
+      document.getElementById('kpi-spent-subtext').textContent = `${expensesList.length} daily expense ${expensesList.length === 1 ? 'entry' : 'entries'}`;
+
+      // Remaining Balance & Overspent Styling
+      const balanceCard = document.getElementById('kpi-balance-card');
+      const balanceLabel = document.getElementById('kpi-balance-label');
+      const balanceBadge = document.getElementById('kpi-balance-badge');
+      const balanceAmount = document.getElementById('kpi-remaining-balance');
+      const savingsBar = document.getElementById('kpi-savings-bar');
+
+      balanceAmount.textContent = formatINR(remainingBalance);
+
+      if (remainingBalance < 0) {
+        balanceCard.className = 'bg-rose-50/60 rounded-2xl p-5 border-2 border-rose-300 shadow-2xs flex flex-col justify-between transition-colors';
+        balanceLabel.className = 'text-xs font-semibold uppercase tracking-wider text-rose-700';
+        balanceLabel.textContent = 'Overspent (Deficit)';
+        balanceBadge.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800';
+        balanceBadge.textContent = 'Over Budget';
+        balanceAmount.className = 'text-2xl sm:text-3xl font-extrabold text-rose-600 tracking-tight';
+        savingsBar.className = 'bg-rose-500 h-2 rounded-full transition-all duration-300';
+        savingsBar.style.width = '100%';
+      } else {
+        const savedPct = totalMonthlyIncome > 0 ? Math.round((remainingBalance / totalMonthlyIncome) * 100) : 0;
+        balanceCard.className = 'bg-white rounded-2xl p-5 border-2 border-emerald-200 shadow-2xs flex flex-col justify-between transition-colors';
+        balanceLabel.className = 'text-xs font-semibold uppercase tracking-wider text-emerald-700';
+        balanceLabel.textContent = 'Remaining in Income (Savings)';
+        balanceBadge.className = 'px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        balanceBadge.textContent = `${savedPct}% Left`;
+        balanceAmount.className = 'text-2xl sm:text-3xl font-extrabold text-emerald-600 tracking-tight';
+        savingsBar.className = 'bg-emerald-500 h-2 rounded-full transition-all duration-300';
+        savingsBar.style.width = `${Math.min(100, Math.max(0, savedPct))}%`;
+      }
+
+      // 2. Render Extra Income List
+      renderExtraIncomeList(record.extraIncomes || [], totalExtraIncome);
+
+      // 3. Render Expenses Table
+      renderExpensesTable(expensesList);
+
+      // 4. Update Charts
+      updateCharts(totalMonthlyIncome, totalExtraIncome, totalSpent, remainingBalance, expensesList);
+    }
+
+    function renderExtraIncomeList(extraIncomes, totalExtraIncome) {
+      const listEl = document.getElementById('extra-income-list');
+      document.getElementById('extra-list-total').textContent = `Total: ${formatINR(totalExtraIncome)}`;
+
+      if (extraIncomes.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-6 px-3 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            <p class="text-xs font-medium text-slate-500">No OT or extra income entries yet.</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">Use the form above whenever you earn overtime or bonus pay.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const sorted = [...extraIncomes].sort((a, b) => b.date.localeCompare(a.date));
+
+      listEl.innerHTML = sorted
+        .map((item) => {
+          const isOT = item.type === 'Overtime (OT)';
+          const pillClass = isOT
+            ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+            : 'bg-teal-50 text-teal-700 border-teal-200';
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 transition">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${pillClass}">
+                    ${escapeHTML(item.type)}
+                  </span>
+                  <span class="text-xs text-slate-400">${escapeHTML(item.date)}</span>
+                </div>
+                <p class="text-xs font-medium text-slate-700 truncate mt-1">
+                  ${item.note ? escapeHTML(item.note) : '<span class="text-slate-400 italic">No description</span>'}
+                </p>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-sm font-bold text-indigo-700">+${formatINR(item.amount)}</span>
+                <button
+                  type="button"
+                  data-delete-extra="${item.id}"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                  title="Delete extra income entry"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderExpensesTable(expenses) {
+      const tbody = document.getElementById('expense-table-body');
+      const totalEl = document.getElementById('expense-table-total');
+      const searchQuery = document.getElementById('search-expenses').value.trim().toLowerCase();
+      const categoryFilter = document.getElementById('filter-category').value;
+
+      const filtered = expenses
+        .filter((item) => {
+          const matchesCat = categoryFilter === 'ALL' || item.category === categoryFilter;
+          const matchesSearch =
+            !searchQuery ||
+            item.note.toLowerCase().includes(searchQuery) ||
+            item.category.toLowerCase().includes(searchQuery) ||
+            item.date.includes(searchQuery);
+          return matchesCat && matchesSearch;
+        })
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const filteredSum = filtered.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      totalEl.textContent = formatINR(filteredSum);
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-10 px-4 text-center text-slate-400">
+              <p class="text-sm font-medium text-slate-500">No daily expenses found</p>
+              <p class="text-xs mt-1">Add a new daily expense above or adjust your search filter.</p>
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered
+        .map((item) => {
+          const badgeClass = CATEGORY_BADGES[item.category] || CATEGORY_BADGES['Other'];
+          return `
+            <tr class="hover:bg-slate-50/90 transition">
+              <td class="py-3 px-4 whitespace-nowrap text-xs font-medium text-slate-600">${escapeHTML(item.date)}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${badgeClass}">
+                  ${escapeHTML(item.category)}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-sm text-slate-800 font-medium">${escapeHTML(item.note)}</td>
+              <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-slate-900">${formatINR(item.amount)}</td>
+              <td class="py-3 px-4 whitespace-nowrap text-center">
+                <button
+                  type="button"
+                  data-delete-expense="${item.id}"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition inline-flex items-center justify-center"
+                  title="Delete expense"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                  </svg>
+                </button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function updateCharts(totalIncome, extraIncome, totalSpent, remainingBalance, expenses) {
+      // Graceful fallback if Chart.js is unavailable offline
+      if (typeof Chart === 'undefined') {
+        return;
+      }
+
+      // 1. Cashflow Bar Chart
+      const cashflowCtx = document.getElementById('cashflowChart').getContext('2d');
+      const safeSavings = Math.max(0, remainingBalance);
+
+      if (cashflowChartInstance) {
+        cashflowChartInstance.destroy();
+      }
+
+      cashflowChartInstance = new Chart(cashflowCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Total Income', 'Extra Income', 'Total Spent', 'Remaining Savings'],
+          datasets: [
+            {
+              label: 'Amount (₹)',
+              data: [totalIncome, extraIncome, totalSpent, safeSavings],
+              backgroundColor: ['#3b82f6', '#6366f1', '#f59e0b', '#10b981'],
+              borderRadius: 10,
+              barPercentage: 0.55,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${formatINR(ctx.raw)}`,
+              },
+            },
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: {
+                font: { family: 'Inter', size: 11 },
+                callback: (val) => '₹' + Number(val).toLocaleString('en-IN'),
+              },
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { family: 'Inter', size: 11, weight: '600' } },
+            },
+          },
+        },
+      });
+
+      // 2. Category Breakdown Doughnut Chart
+      const categoryCtx = document.getElementById('categoryChart').getContext('2d');
+      const emptyOverlay = document.getElementById('category-chart-empty');
+
+      if (categoryChartInstance) {
+        categoryChartInstance.destroy();
+      }
+
+      const categoryTotals = {};
+      expenses.forEach((item) => {
+        const cat = item.category || 'Other';
+        categoryTotals[cat] = (categoryTotals[cat] || 0) + (Number(item.amount) || 0);
+      });
+
+      const labels = Object.keys(categoryTotals);
+      const values = Object.values(categoryTotals);
+      const colors = labels.map((cat) => CATEGORY_COLORS[cat] || '#64748b');
+
+      if (labels.length === 0) {
+        emptyOverlay.classList.remove('hidden');
+      } else {
+        emptyOverlay.classList.add('hidden');
+      }
+
+      categoryChartInstance = new Chart(categoryCtx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              data: values,
+              backgroundColor: colors,
+              borderWidth: 2,
+              borderColor: '#ffffff',
+              hoverOffset: 6,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                boxWidth: 12,
+                padding: 12,
+                font: { family: 'Inter', size: 11 },
+              },
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.label}: ${formatINR(ctx.raw)}`,
+              },
+            },
+          },
+        },
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // Auth Tabs & UI Event Listeners
+    // -----------------------------------------------------------------------
+    function switchAuthTab(mode) {
+      const loginTab = document.getElementById('tab-login-btn');
+      const regTab = document.getElementById('tab-register-btn');
+      const loginForm = document.getElementById('login-form');
+      const regForm = document.getElementById('register-form');
+
+      if (mode === 'register') {
+        regTab.className = 'py-3.5 text-sm font-bold text-blue-700 border-b-2 border-blue-600 bg-white transition';
+        loginTab.className = 'py-3.5 text-sm font-semibold text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition';
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+      } else {
+        loginTab.className = 'py-3.5 text-sm font-bold text-emerald-700 border-b-2 border-emerald-600 bg-white transition';
+        regTab.className = 'py-3.5 text-sm font-semibold text-slate-500 hover:text-slate-800 border-b-2 border-transparent transition';
+        regForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+      }
+    }
+
+    function initEventListeners() {
+      // Firebase Setup Modal Triggers
+      document.getElementById('open-setup-modal-btn').addEventListener('click', openSetupModal);
+      document.getElementById('banner-setup-btn').addEventListener('click', openSetupModal);
+      document.getElementById('close-setup-modal-btn').addEventListener('click', closeSetupModal);
+      document.getElementById('cancel-setup-modal-btn').addEventListener('click', closeSetupModal);
+
+      document.getElementById('firebase-config-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const raw = document.getElementById('firebase-config-input').value;
+        try {
+          const parsedConfig = parseFirebaseConfigInput(raw);
+          if (!isValidFirebaseConfig(parsedConfig)) {
+            showToast('Config must include valid apiKey and projectId.', 'error');
+            return;
+          }
+          localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(parsedConfig));
+          const ok = await initFirebaseConnection(parsedConfig);
+          if (ok) {
+            closeSetupModal();
+            showToast('Firebase Cloud connected! You can now register or login with Gmail.');
+          }
+        } catch (err) {
+          showToast('Could not parse Firebase config. Paste the full firebaseConfig object.', 'error');
+        }
+      });
+
+      document.getElementById('clear-firebase-config-btn').addEventListener('click', () => {
+        localStorage.removeItem(CONFIG_STORAGE_KEY);
+        document.getElementById('firebase-config-input').value = '';
+        isFirebaseReady = false;
+        updateCloudStatusUI(false);
+        showToast('Saved Firebase config cleared.', 'info');
+      });
+
+      // Auth Tab & Link Switchers
+      document.getElementById('tab-login-btn').addEventListener('click', () => switchAuthTab('login'));
+      document.getElementById('tab-register-btn').addEventListener('click', () => switchAuthTab('register'));
+      document.getElementById('switch-to-register-link').addEventListener('click', () => switchAuthTab('register'));
+      document.getElementById('switch-to-login-link').addEventListener('click', () => switchAuthTab('login'));
+
+      // Auth Form & Google Sign-In Submissions
+      document.getElementById('register-form').addEventListener('submit', handleRegister);
+      document.getElementById('login-form').addEventListener('submit', handleLogin);
+      document.getElementById('google-signin-btn').addEventListener('click', handleGoogleSignIn);
+
+      // Logout / Switch Account Button
+      document.getElementById('btn-logout').addEventListener('click', handleLogout);
+
+      // Month Selector Change
+      const monthSelector = document.getElementById('month-selector');
+      monthSelector.value = activeMonth;
+      monthSelector.addEventListener('change', (e) => {
+        if (e.target.value) {
+          activeMonth = e.target.value;
+          syncDefaultDatesForMonth(activeMonth);
+          renderAll();
+        }
+      });
+
+      // Base Salary Form Submit
+      document.getElementById('base-salary-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const val = parseFloat(document.getElementById('input-base-salary').value);
+        if (isNaN(val) || val < 0) {
+          showToast('Please enter a valid salary amount in ₹.', 'error');
+          return;
+        }
+        const record = getMonthRecord(activeMonth);
+        record.baseSalary = Math.round(val);
+        renderAll();
+        await saveMonthToCloud(activeMonth);
+        showToast(`Base salary saved: ${formatINR(record.baseSalary)}`);
+      });
+
+      // Extra Income (OT / Other) Form Submit
+      document.getElementById('extra-income-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const type = document.getElementById('extra-type').value;
+        const date = document.getElementById('extra-date').value;
+        const amount = parseFloat(document.getElementById('extra-amount').value);
+        const note = document.getElementById('extra-note').value.trim();
+
+        if (!date || isNaN(amount) || amount <= 0) {
+          showToast('Please enter a valid date and amount in ₹.', 'error');
+          return;
+        }
+
+        const record = getMonthRecord(activeMonth);
+        if (!record.extraIncomes) record.extraIncomes = [];
+        record.extraIncomes.push({
+          id: 'ex_' + Date.now(),
+          type,
+          date,
+          amount: Math.round(amount),
+          note,
+        });
+
+        document.getElementById('extra-amount').value = '';
+        document.getElementById('extra-note').value = '';
+        renderAll();
+        await saveMonthToCloud(activeMonth);
+        showToast(`Added ${formatINR(Math.round(amount))} to ${type}`);
+      });
+
+      // Delete Extra Income
+      document.getElementById('extra-income-list').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-delete-extra]');
+        if (!btn || !currentUser) return;
+        const id = btn.getAttribute('data-delete-extra');
+        const record = getMonthRecord(activeMonth);
+        record.extraIncomes = (record.extraIncomes || []).filter((item) => item.id !== id);
+        renderAll();
+        await saveMonthToCloud(activeMonth);
+        showToast('Extra income entry removed', 'info');
+      });
+
+      // Daily Expense Form Submit
+      document.getElementById('expense-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const date = document.getElementById('expense-date').value;
+        const category = document.getElementById('expense-category').value;
+        const amount = parseFloat(document.getElementById('expense-amount').value);
+        const note = document.getElementById('expense-note').value.trim();
+
+        if (!date || !note || isNaN(amount) || amount <= 0) {
+          showToast('Please fill in date, description, and amount in ₹.', 'error');
+          return;
+        }
+
+        const record = getMonthRecord(activeMonth);
+        if (!record.expenses) record.expenses = [];
+        record.expenses.push({
+          id: 'sp_' + Date.now(),
+          date,
+          category,
+          amount: Math.round(amount),
+          note,
+        });
+
+        document.getElementById('expense-amount').value = '';
+        document.getElementById('expense-note').value = '';
+        renderAll();
+        await saveMonthToCloud(activeMonth);
+        showToast(`Logged ${formatINR(Math.round(amount))} expense`);
+      });
+
+      // Delete Daily Expense
+      document.getElementById('expense-table-body').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-delete-expense]');
+        if (!btn || !currentUser) return;
+        const id = btn.getAttribute('data-delete-expense');
+        const record = getMonthRecord(activeMonth);
+        record.expenses = (record.expenses || []).filter((item) => item.id !== id);
+        renderAll();
+        await saveMonthToCloud(activeMonth);
+        showToast('Expense entry deleted', 'info');
+      });
+
+      // Search & Filter Listeners
+      document.getElementById('search-expenses').addEventListener('input', () => {
+        if (!currentUser) return;
+        renderExpensesTable(getMonthRecord(activeMonth).expenses || []);
+      });
+      document.getElementById('filter-category').addEventListener('change', () => {
+        if (!currentUser) return;
+        renderExpensesTable(getMonthRecord(activeMonth).expenses || []);
+      });
+
+      // Reset Month Button
+      document.getElementById('btn-reset-month').addEventListener('click', () => {
+        if (!currentUser) return;
+        const label = currentUser.displayName || currentUser.email;
+        showConfirmModal(
+          'Reset Month Data?',
+          `This will permanently clear your salary, OT, extra income, and all daily expenses for ${activeMonth} in your cloud account (${label}).`,
+          async () => {
+            userMonthsData[activeMonth] = {
+              baseSalary: 0,
+              extraIncomes: [],
+              expenses: [],
+            };
+            renderAll();
+            await saveMonthToCloud(activeMonth);
+            showToast(`Cleared all data for ${activeMonth}`, 'info');
+          }
+        );
+      });
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', async () => {
+      initEventListeners();
+      const activeConfig = getActiveFirebaseConfig();
+      if (activeConfig) {
+        await initFirebaseConnection(activeConfig);
+      } else {
+        updateCloudStatusUI(false);
+      }
+    });
+  </script>
+</body>
+</html>
